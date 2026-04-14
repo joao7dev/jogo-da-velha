@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jogo da velha</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <h1>Jogo da velha</h1>
+
+    <div class="mode-toggle">
+        <button class="mode-btn active" id="btn2p" onclick="setMode('2p')">2 Jogadores</button>
+        <button class="mode-btn" id="btnAI" onclick="setMode('ai')">vs Computador</button>
+    </div>
+
+    <div class="scoreboard">
+        <div class="score-card x">
+            <div class="label" id="labelX">Jogador 1</div>
+            <div class="value" id="scoreX">0</div>
+        </div>
+        <div class="score-card draw">
+            <div class="label">Empates</div>
+            <div class="value" id="scoreDraw">0</div>
+        </div>
+        <div class="score-card o">
+            <div class="label" id="labelO">Jogador 2</div>
+            <div class="value" id="scoreO">0</div>
+        </div>
+    </div>
+
+    <div class="status" id="status">Vez do <span class="highlight-x">X</span></div>
+
+    <div class="board" id="board">
+        <div class="cell" onclick="play(0)"></div>
+        <div class="cell" onclick="play(1)"></div>
+        <div class="cell" onclick="play(2)"></div>
+        <div class="cell" onclick="play(3)"></div>
+        <div class="cell" onclick="play(4)"></div>
+        <div class="cell" onclick="play(5)"></div>
+        <div class="cell" onclick="play(6)"></div>
+        <div class="cell" onclick="play(7)"></div>
+        <div class="cell" onclick="play(8)"></div>
+    </div>
+
+    <div class="controls">
+        <button class="btn primary" onclick="resetGame()">Nova partida</button>
+        <button class="btn" onclick="resetScores()">Zerar placar</button>
+    </div>
+     
+    <script>
+        const WINS = [
+            [0,1,2],[3,4,5],[6,7,8],
+            [0,3,6],[1,4,7],[2,5,8],
+            [0,4,8],[2,4,6]
+        ];
+
+        let board = Array(9).fill(null);
+        let current = 'X';
+        let gameOver = false;
+        let mode = '2p';
+        let scores = { X: 0, O: 0, D:0};
+
+        function setMode(m) {
+            mode = m;
+            document.getElementById('btn2p').classList.toggle('active', m === '2p');
+            document.getElementById('btnAI').classList.toggle('active', m === 'ai');
+            document.getElementById('labelX').textContent = 'X (Jogador 1)';
+            document.getElementById('labelO').textContent = m === 'ai' ? 'O (Computador)' : 'O (Jogador 2)';
+            resetGame();
+        }
+
+        function play(i) {
+           if (gameOver || board[i]) return;
+           if (mode === 'ai' && current === 'O') return;
+           makeMove(i);
+           if (!gameOver && mode === 'ai' && current === 'O') {
+               setTimeout(aiMove, 400);
+           }
+        }
+
+        function makeMove(i) {
+            board[i] = current;
+            const cells = document.querySelectorAll('.cell');
+            cells[i].textContent = current;
+            cells[i].classList.add(current .toLowerCase(), 'taken');
+
+            const win = checkWin();
+            if (win) {
+                win.forEach(idx => cells[idx].classList.add('win'));
+                const isAI = mode == 'ai' && current === 'O';
+                const winner = isAI ? 'Computador' : current;
+                document.getElementById('status').innerHTML =
+                `<span class="highlight-${current.toLowerCase()}">${winner}</span> venceu!`;
+                scores[current]++;
+                updateScore();
+                gameOver = true;
+        } else if (board.every(Boolean)) {
+            document.getElementById('status').textContent = 'Empate!';
+            scores.D++;
+            updateScore();
+            gameOver = true;
+        } else {
+            current = current ==='X' ? 'O'  : 'X';
+            const who = (mode === 'ai' && current === 'O')
+            ? 'Computador pensando...'
+             : `Vez do <span class="highlight-${current.toLowerCase()}">${current}</span>`;
+        document.getElementById('status').innerHTML = who;
+        }
+    }
+      function checkWin() {
+        return WINS.find(([a,b,c]) =>
+          board[a] && board[a] === board[b] && board[a] === board[c]
+        )|| null;
+      }  
+
+      function aiMove() {
+        const best = minimax(board, 'O');
+        makeMove(best.index);
+      }
+
+      function minimax(b, player, depth = 0) {
+        const win = WINS.find(([a,c,d])=>
+          b[a] && b[a] === b[c] && b[a] === b[d]
+        );
+        if (win) return { score: b[win[0]] === 'O'  ? 10 - depth : depth - 10 };
+
+        const empty = b.map((v,i) => v ? null : i).filter(i => i !== null);
+        if (!empty.length) return { score: 0 };
+
+        const moves = empty.map(i => {
+            const nb = [...b];
+            nb[i] = player;
+            const res = minimax(nb, player === 'O' ? 'X' : 'O', depth + 1);
+            return { index: i, score: res.score };
+        });
+
+        return moves.reduce((best, m) =>
+        player == 'O'
+        ?(m.score > best.score ? m : best)
+        :(m.score < best.score ? m : best)
+        );
+      }
+
+      function updateScore() {
+        document.getElementById('scoreX').textContent = scores.X;
+        document.getElementById('scoreO').textContent = scores.O;
+        document.getElementById('scoreDraw').textContent = scores.D;
+      }
+
+      function resetGame() {
+        board = Array(9).fill(null);
+        current = 'X';
+        gameOver = false;
+        document.querySelectorAll('.cell').forEach(c => {
+            c.textContent = '';
+            c.className = 'cell';
+        });
+        document.getElementById('status').innerHTML = 
+        'Vez do <span class="highlight-x">X</span>';
+      }
+
+      function resetScores()  {
+        scores = { X: 0, O: 0, D: 0 };
+        updateScore();
+        resetGame();
+      }
+    </script>
+</body>
+</html>
